@@ -89,8 +89,10 @@
 <script>
 const $ = (s) => document.querySelector(s);
 const fmt = (t) => t ? new Date(t * 1000).toLocaleString() : '—';
+// 页面可能挂在 /_magpie/plugin/<hash>/_magpie/service/ui 下：API 用相对本页目录的路径
+const BASE = location.pathname.replace(/\/ui$/, '/');
 async function api(path, body) {
-  const r = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined);
+  const r = await fetch(BASE + String(path).replace(/^\//, ''), body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined);
   const d = await r.json();
   if (!r.ok || d.ok === false) throw new Error(d.error || ('HTTP ' + r.status));
   return d;
