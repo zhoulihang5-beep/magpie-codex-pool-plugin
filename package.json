@@ -1,0 +1,26 @@
+{
+  "name": "magpie-codex-pool",
+  "version": "0.1.0",
+  "description": "ChatGPT 订阅号池：为 Magpie 内置 ChatGPT(Codex) 订阅批量导入账号（邮箱+密码+TOTP）、加密保存凭证、自动重登的可视化插件",
+  "type": "module",
+  "main": "./index.mjs",
+  "files": ["index.mjs", "lib", "gui", "python", "README.md"],
+  "repository": {"type": "git", "url": "https://github.com/zhoulihang5-beep/magpie-codex-pool-plugin"},
+  "engines": {"node": ">=20"},
+  "dependencies": {},
+  "license": "MIT",
+  "magpie": {
+    "name": "ChatGPT 订阅号池",
+    "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48cmVjdCB4PSIyIiB5PSIyIiB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHJ4PSIxNiIgZmlsbD0iIzE3M2I0YiIvPjxjaXJjbGUgY3g9IjMyIiBjeT0iMzIiIHI9IjE3IiBmaWxsPSJub25lIiBzdHJva2U9IiM1YmQ0YzgiIHN0cm9rZS13aWR0aD0iMyIvPjxjaXJjbGUgY3g9IjI1IiBjeT0iMjgiIHI9IjIuNiIgZmlsbD0iI2U2ZjRmMiIvPjxjaXJjbGUgY3g9IjM5IiBjeT0iMjgiIHI9IjIuNiIgZmlsbD0iI2U2ZjRmMiIvPjxwYXRoIGQ9Ik0yNSAzOGM0IDUgMTAgNSAxNCAwIiBmaWxsPSJub25lIiBzdHJva2U9IiM1YmQ0YzgiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+",
+    "page": {
+      "title": "ChatGPT 订阅号池",
+      "titles": {"zh": "ChatGPT 订阅号池", "zh-TW": "ChatGPT 訂閱號池"},
+      "file": "gui/entry.html",
+      "service": {"port": 37987, "option": "port"},
+      "keepAlive": true
+    },
+    "actions": [
+      {"id": "open", "menu": "provider", "title": "打开 ChatGPT 订阅号池", "titles": {"zh": "打开 ChatGPT 订阅号池"}}
+    ]
+  }
+}

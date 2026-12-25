@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ChatGPT 订阅号池</title>
+<style>
+  :root { --bg:#f5f7fa; --card:#fff; --ink:#1c2733; --muted:#6b7c8f; --line:#e2e8f0; --accent:#2f7fe0; --ok:#188a5b; --bad:#c0392b; --warn:#b9770e; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#161b22; --card:#1f2630; --ink:#e6edf3; --muted:#8b98a8; --line:#2d3742; --accent:#4b9ff5; --ok:#3fb97f; --bad:#f06a5a; --warn:#e0a43a; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.6 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; }
+  .wrap { max-width:980px; margin:0 auto; padding:22px 18px 60px; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  .sub { color:var(--muted); font-size:12.5px; margin-bottom:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin-bottom:14px; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .grow { flex:1; }
+  button { font:inherit; border:1px solid var(--line); background:var(--card); color:var(--ink); padding:7px 14px; border-radius:8px; cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button:disabled { opacity:.55; cursor:default; }
+  textarea { width:100%; min-height:96px; font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace; padding:10px; border:1px solid var(--line); border-radius:8px; background:transparent; color:var(--ink); resize:vertical; }
+  input[type=number] { width:70px; font:inherit; padding:5px 8px; border:1px solid var(--line); border-radius:8px; background:transparent; color:var(--ink); }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  th { color:var(--muted); font-weight:500; font-size:12px; }
+  .badge { display:inline-block; padding:1px 8px; border-radius:99px; font-size:12px; border:1px solid var(--line); }
+  .ok { color:var(--ok); border-color:var(--ok); }
+  .lapsed { color:var(--bad); border-color:var(--bad); }
+  .not-in-magpie { color:var(--warn); border-color:var(--warn); }
+  .logs { font:12px/1.55 ui-monospace,Menlo,Consolas,monospace; color:var(--muted); max-height:220px; overflow:auto; white-space:pre-wrap; }
+  .msg { font-size:12.5px; color:var(--muted); min-height:18px; }
+  label.sw { display:inline-flex; gap:6px; align-items:center; cursor:pointer; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>ChatGPT 订阅号池</h1>
+  <div class="sub">为 Magpie 内置 ChatGPT（Codex）订阅批量导入账号（邮箱+密码+TOTP）、加密保存凭证、失效自动重登。面板：<span id="panel">—</span></div>
+
+  <div class="card">
+    <div class="row">
+      <strong class="grow">批量导入</strong>
+      <span class="msg" id="importMsg"></span>
+    </div>
+    <div class="sub" style="margin:6px 0 8px">每行一个：<code>email----password----totp</code>（也支持 --- 分隔；TOTP 可留空）</div>
+    <textarea id="txt" placeholder="example@gmail.com----password----TOTPSECRET&#10;..."></textarea>
+    <div class="row" style="margin-top:10px">
+      <button class="primary" id="btnImport">导入并登录</button>
+      <button id="btnClear">清空</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="margin-bottom:10px">
+      <strong class="grow">账号</strong>
+      <button id="btnReload">刷新</button>
+      <button id="btnRefreshLapsed">重登失效</button>
+      <button id="btnRefreshAll">全部重登</button>
+    </div>
+    <div style="overflow:auto">
+      <table>
+        <thead><tr><th>账号</th><th>Plan</th><th>Magpie 状态</th><th>最后登录</th><th>Token 到期</th></tr></thead>
+        <tbody id="rows"><tr><td colspan="5" style="color:var(--muted)">加载中…</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <label class="sw"><input type="checkbox" id="auto"> 自动重登（定时检查 Magpie 里失效的账号并用保存的密码+TOTP 重登）</label>
+      <span class="grow"></span>
+      间隔 <input type="number" id="interval" min="1" max="1440"> 分钟
+      <button id="btnSaveSettings">保存</button>
+    </div>
+    <div class="msg" id="settingsMsg"></div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="margin-bottom:6px"><strong class="grow">日志</strong><button id="btnLogs">刷新日志</button></div>
+    <div class="logs" id="logs"></div>
+  </div>
+</div>
+<script>
+const $ = (s) => document.querySelector(s);
+const fmt = (t) => t ? new Date(t * 1000).toLocaleString() : '—';
+async function api(path, body) {
+  const r = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined);
+  const d = await r.json();
+  if (!r.ok || d.ok === false) throw new Error(d.error || ('HTTP ' + r.status));
+  return d;
+}
+async function load() {
+  try {
+    const d = await api('/api/accounts');
+    $('#panel').textContent = d.panel + (d.panelErr ? '（连接失败: ' + d.panelErr + '）' : '');
+    $('#auto').checked = !!d.settings.autoRefresh;
+    $('#interval').value = d.settings.intervalMin;
+    const rows = d.accounts.map((a) => {
+      const st = a.state === 'ok' ? '<span class="badge ok">正常</span>'
+        : a.state === 'lapsed' ? '<span class="badge lapsed">失效: ' + (a.lapsed || '').replace(/</g,'&lt;').slice(0,40) + '</span>'
+        : '<span class="badge not-in-magpie">未导入</span>';
+      return '<tr><td>' + (a.masked || '') + '</td><td>' + (a.plan || '—') + '</td><td>' + st + '</td><td>' + fmt(a.last_login) + '</td><td>' + fmt(a.expires_at) + '</td></tr>';
+    }).join('');
+    $('#rows').innerHTML = rows || '<tr><td colspan="5" style="color:var(--muted)">还没有账号，先在上面导入</td></tr>';
+    $('#logs').textContent = (d.logs || []).join('\n');
+    if (d.vaultErr) $('#logs').textContent += '\nvault 错误: ' + d.vaultErr;
+  } catch (e) { $('#rows').innerHTML = '<tr><td colspan="5" style="color:var(--bad)">加载失败: ' + e.message + '</td></tr>'; }
+}
+async function runImport() {
+  const text = $('#txt').value.trim();
+  if (!text) return;
+  $('#btnImport').disabled = true; $('#importMsg').textContent = '登录中（每个号约 5–15 秒）…';
+  try {
+    const d = await api('/api/import', { text });
+    const ok = d.results.filter((r) => r.ok).length;
+    $('#importMsg').textContent = '完成：成功 ' + ok + ' / ' + d.results.length;
+    const bad = d.results.filter((r) => !r.ok);
+    if (bad.length) $('#importMsg').textContent += '；失败: ' + bad.map((b) => b.email + ' ' + b.error).join('; ').slice(0, 200);
+  } catch (e) { $('#importMsg').textContent = '导入失败: ' + e.message; }
+  $('#btnImport').disabled = false; load();
+}
+async function refresh(emails, all) {
+  try { await api('/api/refresh', { emails: emails || [], all: !!all }); } catch (e) { alert('重登失败: ' + e.message); }
+  load();
+}
+$('#btnImport').onclick = runImport;
+$('#btnClear').onclick = () => { $('#txt').value = ''; $('#importMsg').textContent = ''; };
+$('#btnReload').onclick = load;
+$('#btnRefreshLapsed').onclick = async () => {
+  try { const d = await api('/api/accounts'); const lapsed = d.accounts.filter((a) => a.state === 'lapsed').map((a) => a.email); if (lapsed.length) refresh(lapsed, false); else alert('没有失效账号'); } catch (e) { alert(e.message); }
+};
+$('#btnRefreshAll').onclick = () => refresh([], true);
+$('#btnSaveSettings').onclick = async () => {
+  try { await api('/api/settings', { autoRefresh: $('#auto').checked, intervalMin: Number($('#interval').value) }); $('#settingsMsg').textContent = '已保存'; } catch (e) { $('#settingsMsg').textContent = '保存失败: ' + e.message; }
+  load();
+};
+$('#btnLogs').onclick = load;
+load();
+</script>
+</body>
+</html>
