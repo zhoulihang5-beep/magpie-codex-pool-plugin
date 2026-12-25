@@ -73,6 +73,12 @@
       <button id="btnSaveSettings">保存</button>
     </div>
     <div class="msg" id="settingsMsg"></div>
+    <div class="row" style="margin-top:10px">
+      <span>面板地址</span><input id="panelUrl" type="text" style="flex:1;min-width:200px;font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink)" placeholder="http://127.0.0.1:3430">
+      <span>面板密钥</span><input id="panelKey" type="password" style="width:220px;font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink)" placeholder="留空=不变">
+      <button id="btnSavePanel">保存面板连接</button>
+    </div>
+    <div class="msg" id="panelMsg"></div>
   </div>
 
   <div class="card">
@@ -95,6 +101,8 @@ async function load() {
     $('#panel').textContent = d.panel + (d.panelErr ? '（连接失败: ' + d.panelErr + '）' : '');
     $('#auto').checked = !!d.settings.autoRefresh;
     $('#interval').value = d.settings.intervalMin;
+    if (document.activeElement !== $('#panelUrl')) $('#panelUrl').value = d.settings.panelUrl || '';
+    $('#panelMsg').textContent = d.settings.hasPanelKey ? '面板密钥已设置' : '尚未设置面板密钥（可从 Magpie 面板链接里的 ?k= 复制）';
     const rows = d.accounts.map((a) => {
       const st = a.state === 'ok' ? '<span class="badge ok">正常</span>'
         : a.state === 'lapsed' ? '<span class="badge lapsed">失效: ' + (a.lapsed || '').replace(/</g,'&lt;').slice(0,40) + '</span>'
@@ -133,6 +141,13 @@ $('#btnRefreshAll').onclick = () => refresh([], true);
 $('#btnSaveSettings').onclick = async () => {
   try { await api('/api/settings', { autoRefresh: $('#auto').checked, intervalMin: Number($('#interval').value) }); $('#settingsMsg').textContent = '已保存'; } catch (e) { $('#settingsMsg').textContent = '保存失败: ' + e.message; }
   load();
+};
+$('#btnSavePanel').onclick = async () => {
+  try {
+    await api('/api/settings', { autoRefresh: $('#auto').checked, intervalMin: Number($('#interval').value),
+      panelUrl: $('#panelUrl').value.trim(), panelKey: $('#panelKey').value.trim() });
+    $('#panelKey').value = ''; $('#panelMsg').textContent = '已保存，刷新中…'; setTimeout(load, 600);
+  } catch (e) { $('#panelMsg').textContent = '保存失败: ' + e.message; }
 };
 $('#btnLogs').onclick = load;
 load();
